@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#8E0013">
-<meta name="app-v" content="49">
+<meta name="app-v" content="50">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sổ CSKH">
 <base href="/">
@@ -1091,6 +1091,8 @@ button,a,label,select,summary,[role=button],[data-tab],.tab{-webkit-tap-highligh
 @media(min-width:700px){.drv-guide{align-items:center}.drv-card{border-radius:18px}}
 .drv-h{display:flex;justify-content:space-between;align-items:center;gap:8px}.drv-card ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.5}
 .drv-act{display:flex;gap:8px;flex-wrap:wrap}.drv-code{width:100%;min-height:160px;font:12px/1.4 ui-monospace,monospace;box-sizing:border-box}
+.dn-tt2{margin-top:6px;font-size:14px;line-height:1.45}.dn-tt2 i{color:var(--muted)}
+.ch-at[data-o]{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 </style>
 
 </head>
@@ -2854,7 +2856,9 @@ const dnToSk=o=>o&&(o.truoc.m!=null||o.sau.m!=null)?[{ten:"Độ nhẹ",truoc:o.
 function dnMerge(a,b){ const o=JSON.parse(JSON.stringify(a||dnEmpty())); ["truoc","sau"].forEach(k=>{ if(b[k].m!=null) o[k].m=b[k].m; if(b[k].tt) o[k].tt=b[k].tt; }); return o; }
 function dnView(o){ const f=(x,lab)=>`<span class="dn-vw"><b>${lab}</b><i style="background:${dnColor(x.m)}">${x.m==null?"–":x.m}</i>${x.tt?`<span>${esc(x.tt)}</span>`:""}</span>`;
   const d=o.truoc.m!=null&&o.sau.m!=null?o.sau.m-o.truoc.m:null;
-  return `<div class="rep-extra"><b>💚 Độ nhẹ</b>${d!=null?` <small class="dn-d ${d<0?"good":d>0?"bad":""}">${d<0?"giảm "+(-d):d>0?"tăng "+d:"không đổi"}</small>`:""}<div class="dn-row">${f(o.truoc,"Trước")}<span class="dn-ar">→</span>${f(o.sau,"Sau")}</div></div>`; }
+  return `<div class="rep-extra"><b>💚 Độ nhẹ</b>${d!=null?` <small class="dn-d ${d<0?"good":d>0?"bad":""}">${d<0?"giảm "+(-d):d>0?"tăng "+d:"không đổi"}</small>`:""}<div class="dn-row">${f(o.truoc,"Trước")}<span class="dn-ar">→</span>${f(o.sau,"Sau")}</div>`
+    +`<div class="dn-tt2"><b>Tình trạng sức khoẻ trước tập:</b> ${o.truoc.tt?esc(o.truoc.tt):"<i>chưa ghi</i>"}</div>`
+    +`<div class="dn-tt2"><b>Tình trạng sức khoẻ sau tập:</b> ${o.sau.tt?esc(o.sau.tt):"<i>chưa ghi</i>"}</div></div>`; }
 function dnList(sel){ const el=$("dnList"); if(!el) return; const p=sel?parentOf(sel.sid,sel.id):(S.open?parentOf(S.open.sid,S.open.id):null);
   const names=[...SK_PRESET]; try{ (benhList(p||{})||[]).forEach(b=>{ if(b.ten&&!names.includes(b.ten)) names.push(b.ten); }); }catch(e){}
   el.innerHTML=names.map(n=>`<option value="${esc(n)}">`).join(""); }
@@ -4091,7 +4095,7 @@ function threadHtml(){
     if(l.date!==day){ day=l.date; prevBy=""; h+=`<div class="ch-day">${day===t?"Hôm nay · ":""}${esc(fmtDay(day))}</div>`; }
     if(l._chat){ const mine=l.by===S.me; const same=prevBy===l.by; prevBy=l.by; h+=`<div class="ch-msg ${mine?"out":""}" style="${same?"margin-top:-5px":""}">${mine?"":(same?'<span style="width:34px;flex:none"></span>':avatar(staffName(l.by||l._sid)))}<div class="ch-b ${mine?"out":"in"}">${mine||same?"":`<span class="ch-who">${esc(staffName(l.by||l._sid))}</span>`}<span class="ch-txt">${esc(l.text)}</span><span class="ch-meta">${esc(logTime(l))}</span></div></div>`; return; }
     prevBy=""; const p=parentOf(l._sid,l.parentId), mine=l.by===S.me, tn=tnText(l), plan=Array.isArray(l.keHoach)?l.keHoach.filter(Boolean):[];
-    h+=`<div class="ch-msg ${mine?"out":""}">${mine?"":avatar(staffName(l.by||l._sid))}<div class="ch-b ${mine?"out":"in"}">${mine?"":`<span class="ch-who">${esc(staffName(l.by||l._sid))}</span>`}<span class="ch-at">@${esc(p.tenBaMe||"Ba mẹ")}</span>${plan.length?`<div class="ch-plan"><b>📋 Kế hoạch đã soạn</b>${plan.map(x=>`<div>• ${esc(x)}</div>`).join("")}</div>`:""}${tn?`<span class="ch-line">${esc(tn)}</span>`:""}${l.pyph?`<span class="ch-line"><b>PƯPH:</b> ${esc(l.pyphNote||"(có)")}</span>`:""}${skChips(l)}${l.hieuQua?`<span class="ch-line"><b>📝 Hiệu quả:</b> ${esc(l.hieuQua)}</span>`:""}<span class="ch-txt">${l.baoCao?esc(l.baoCao):(!tn&&!l.pyph&&!l.hieuQua&&!(l.sucKhoe&&l.sucKhoe.length)?"Không có vấn đề":"")}</span><span class="ch-meta">${esc(logTime(l))}${mine?" · ✓ Đã lưu vào Báo cáo":""}</span></div></div>`;
+    h+=`<div class="ch-msg ${mine?"out":""}">${mine?"":avatar(staffName(l.by||l._sid))}<div class="ch-b ${mine?"out":"in"}">${mine?"":`<span class="ch-who">${esc(staffName(l.by||l._sid))}</span>`}<span class="ch-at" data-o="${esc(l._sid)}|${esc(l.parentId)}" role="button">@${esc(p.tenBaMe||"Ba mẹ")}</span>${plan.length?`<div class="ch-plan"><b>📋 Kế hoạch đã soạn</b>${plan.map(x=>`<div>• ${esc(x)}</div>`).join("")}</div>`:""}${tn?`<span class="ch-line">${esc(tn)}</span>`:""}${l.pyph?`<span class="ch-line"><b>PƯPH:</b> ${esc(l.pyphNote||"(có)")}</span>`:""}${skChips(l)}${l.hieuQua?`<span class="ch-line"><b>📝 Hiệu quả:</b> ${esc(l.hieuQua)}</span>`:""}<span class="ch-txt">${l.baoCao?esc(l.baoCao):(!tn&&!l.pyph&&!l.hieuQua&&!(l.sucKhoe&&l.sucKhoe.length)?"Không có vấn đề":"")}</span><span class="ch-meta">${esc(logTime(l))}${mine?" · ✓ Đã lưu vào Báo cáo":""}</span></div></div>`;
   });
   return h;
 }
@@ -4264,12 +4268,13 @@ $("chPop").onclick=e=>{ const b=e.target.closest("[data-pick]"); if(b) pick(+b.d
 $("chAtBtn").onclick=()=>{ const t=$("chTxt"); const pos=t.selectionStart??t.value.length; const pre=t.value.slice(0,pos), sp=pre&&!/\s$/.test(pre)?" ":""; t.value=pre+sp+"@"+t.value.slice(pos); t.selectionStart=t.selectionEnd=pos+sp.length+1; t.focus(); onInput(); };
 $("chSkAdd").onclick=()=>{ chSkAddRow(); const l=$("chSkList").lastElementChild; l&&l.querySelector("select").focus(); };
 $("chSend").onclick=send;
-$("chThread").onclick=e=>{ if(e.target.closest("#chMore")){ const el=$("chThread"), h0=el.scrollHeight; ch.show+=40; renderThread(false); el.scrollTop=el.scrollHeight-h0; } };
+$("chThread").onclick=e=>{ const at=e.target.closest(".ch-at[data-o]"); if(at){ const [sid,pid]=at.dataset.o.split("|"); if(parentOf(sid,pid)){ closeChat(); openDetail(sid,pid); } return; }
+  if(e.target.closest("#chMore")){ const el=$("chThread"), h0=el.scrollHeight; ch.show+=40; renderThread(false); el.scrollTop=el.scrollHeight-h0; } };
 /* mở app lên là vào ngay khung "Báo cáo vấn đề" */
 let autoOpened=false; const goAuto=()=>{ if(!autoOpened&&!tabsNav.hidden){ autoOpened=true; /* v32: mở app vào Danh sách, không tự mở chat */ } };
 new MutationObserver(goAuto).observe(tabsNav,{attributes:true,attributeFilter:["hidden"]}); goAuto();
 /* dữ liệu mới từ máy khác tự hiện vào khung chat đang mở */
-setInterval(()=>{ if(sheet.hidden||document.hidden) return; const s=sigOf(); if(s===ch.sig) return; ch.sig=s; renderThread(false); renderSel(); },2500);
+setInterval(()=>{ if(sheet.hidden||document.hidden) return; const rv=window.__sdbRev; if(rv!==undefined){ if(rv===ch._rv) return; ch._rv=rv; } const s=sigOf(); if(s===ch.sig) return; ch.sig=s; renderThread(false); renderSel(); },2500);
 })({openDetail,S,$,esc,pad,today,addDays,all,parentOf,plansOf,staffName,fmtDay,logTime,logTs,quick,toast,renderAll});
 
 });
