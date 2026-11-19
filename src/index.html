@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#8E0013">
-<meta name="app-v" content="50">
+<meta name="app-v" content="51">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sổ CSKH">
 <base href="/">
@@ -1816,7 +1816,7 @@ document.querySelectorAll(".tab").forEach(b=> b.onclick=()=>showTab(b.dataset.ta
 /* ---------- Render ---------- */
 /* Vẽ lại gộp: nhiều thay đổi dữ liệu liền nhau chỉ vẽ 1 lần, và chỉ vẽ tab đang mở */
 let renderQ=0;
-function renderAll(){ if(renderQ) return; renderQ=requestAnimationFrame(()=>{ renderQ=0; renderNow(); }); }
+function renderAll(){ window.__sdbRev=(window.__sdbRev||0)+1; if(renderQ) return; renderQ=requestAnimationFrame(()=>{ renderQ=0; renderNow(); }); }
 function renderNow(){
   if(!S.db || $("tabs").hidden) return;
   const t=S.tab;
@@ -2398,7 +2398,7 @@ function checkLate(){ if(!S.data||!Object.keys(S.data).length) return; const L=l
   const msg=fresh.length===1?`⏰ ${fresh[0].tenBaMe} tới giờ tập (${fresh[0].gioTap}) mà chưa đi`:`⏰ ${fresh.length} ba mẹ tới giờ tập mà chưa đi`;
   toast(msg); try{ navigator.vibrate&&navigator.vibrate([200,100,200]); }catch(e){}
   try{ if(window.Notification&&Notification.permission==="granted") new Notification("Sổ CSKH",{body:msg,icon:"icon-192.png",tag:"late"}); }catch(e){} }
-setInterval(()=>{ renderAll(); checkLate(); if(typeof renderMsg==="function") renderMsg(); },60000);
+setInterval(()=>{ if(document.hidden) return; renderAll(); checkLate(); if(typeof renderMsg==="function") renderMsg(); },60000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && typeof renderMsg==="function") renderMsg(); });
 document.addEventListener("click", async e=>{
   if(e.target.id==="notiOn"){ try{ const r=await Notification.requestPermission(); toast(r==="granted"?"Đã bật nhắc trên điện thoại":"Điện thoại chưa cho phép thông báo"); }catch(err){ toast("Máy này chưa hỗ trợ thông báo"); } renderAll(); return; }
@@ -2784,13 +2784,25 @@ function talksHtml(l){ const t=(l.talks||[]).filter(x=>x&&x.t);
 function dayLogOf(sid,pid,d){ return ((S.data[sid]||{}).logs||[]).find(l=>l.parentId===pid&&l.date===d)||null; }
 async function saveDay(sid,pid,d,f){
   const D=S.data[sid]=S.data[sid]||{parents:[],plans:[],logs:[],att:[],trash:[]}; D.logs=D.logs||[];
-  const cur=dayLogOf(sid,pid,d), now=Date.now(), id=cur?cur.id:`${pid}_${d}`;
+  const cur=dayLogOf(sid,pid,d), now=Date.now(), id=cur?cur.id:`${pid}_${d}`; let ackP=null;
   const doc={...f,baoCao:talksPlain(f.talks),updatedAt:now,lastBy:S.me};
   if(cur){ Object.assign(cur,doc,{bys:[...new Set([...(cur.bys||[]),S.me])]});
     const extra=(cur._ids||[]).filter(x=>x!==id);
-    await quick(S.db.doc(`staff/${sid}/logs/${id}`).set(doc,{merge:true}));
+    ackP=S.db.doc(`staff/${sid}/logs/${id}`).set(doc,{merge:true});
     extra.forEach(x=>quick(S.db.doc(`staff/${sid}/logs/${x}`).update({mergedInto:id}))); cur._ids=[id]; }
-  else { const full={parentId:pid,date:d,by:S.me,createdAt:now,...doc}; D.logs.push({id,...full,bys:[S.me],_ids:[id]}); await quick(S.db.doc(`staff/${sid}/logs/${id}`).set(full)); }
+  else { const full={parentId:pid,date:d,by:S.me,createdAt:now,...doc}; D.logs.push({id,...full,bys:[S.me],_ids:[id]}); ackP=S.db.doc(`staff/${sid}/logs/${id}`).set(full); }
+  return {ack:ackP};          // bọc lại: hàm async mà trả thẳng một Promise sẽ nuốt mất p.ack
+}
+/* kho/máy chủ từ chối hoặc lưu hỏng: báo rõ và trả lại đúng những gì người dùng đã nhập (không để ô trống) */
+function watchSave(ackP,d){
+  const inner=ackP&&ackP.ack; Promise.resolve(inner&&inner.ack?inner.ack:inner).catch(e=>{
+    const msg=`⚠ Báo cáo ngày ${fmtShort(d.day)} CHƯA lưu được${e&&e.message?" ("+e.message+")":""}. Nội dung đã giữ lại trong ô nhập, bấm Lưu để thử lại.`;
+    console.warn("saveDay",e); toast(msg);
+    if(S.open&&S.open.sid===d.sid&&S.open.id===d.id&&S.logDate===d.day){
+      TN.forEach(([k,fid])=>{ const v=d.tn[k]; $(fid).value=v==null?"":String(v); }); $("logRep").value=d.baoCao||"";
+      if(d.khMai){ $("khChk").checked=true; $("khBox").hidden=false; $("khTxt").value=d.khMai; }
+      logDirty=true; $("logState").textContent=msg; $("logState").classList.add("err"); }
+    S._saveErr={k:d.sid+"|"+d.id+"|"+d.day,m:msg}; });
 }
 function renderTalks(l){ const el=$("logTalks"); if(!el) return; const t=((l&&l.talks)||[]).filter(x=>x.by!==S.me&&x.t);
   el.innerHTML=t.length?`<div class="field"><span>Nhân viên khác đã nói chuyện hôm nay</span>${talksHtml({talks:t})}</div>`:""; }
@@ -3339,6 +3351,7 @@ function logStateTxt(){ if(!S.open) return; const l=editingLog(), past=S.logDate
   $("logState").classList.remove("err");
   $("logState").textContent = past ? (l?`Báo cáo ngày ${fmtShort(S.logDate)} — chỉ sửa được trong ngày, nay chỉ xem.`:`Ngày ${fmtShort(S.logDate)} không có báo cáo. Chỉ báo cáo được trong ngày hôm nay.`)
     : (l?`Hôm nay đã có báo cáo (${esc(whoOf(l,S.open.sid))}). Bạn bổ sung rồi bấm Lưu — lưu chung vào báo cáo này.`:`Chưa có báo cáo hôm nay.`);
+  if(S._saveErr&&S._saveErr.k===S.open.sid+"|"+S.open.id+"|"+S.logDate){ $("logState").textContent=S._saveErr.m; $("logState").classList.add("err"); }
   $("logSave").textContent = "Lưu báo cáo"; $("logCancelEdit").hidden=true;
   $("logWho").innerHTML = `👤 Nhân viên báo cáo: <b>${esc(S.myName||staffName(S.me))}</b>`; }
 document.addEventListener("click", e=>{
@@ -3434,7 +3447,7 @@ $("logSave").onclick = async ()=>{
   if(S.logDate!==today()){ $("logState").textContent="Chỉ sửa được báo cáo trong ngày."; $("logState").classList.add("err"); return; }
   const hasTn=Object.values(tn).some(v=>v!=null), isEdit=!!editingLog(), old=editingLog()||{};
   if(!hasTn && !baoCao && !pyph && !sucKhoe.length && !hieuQua && !khMai && !isEdit){ $("logState").textContent="Chưa có nội dung: điền thân nhiệt, báo cáo vấn đề, PƯPH, đánh giá sức khoẻ, hiệu quả hoặc kế hoạch ngày mai."; $("logState").classList.add("err"); return; }
-  $("logSave").disabled=true;
+  $("logSave").disabled=true; S._saveErr=null;
   const day=S.logDate, cur=dayLogOf(sid,id,day), now=Date.now(), lid=cur?cur.id:`${id}_${day}`;
   const mine=(cur&&cur.talks||[]).find(t=>t.by===S.me);
   const talks=(cur&&cur.talks||[]).filter(t=>t.by!==S.me); if(baoCao) talks.push({by:S.me,t:baoCao,at:mine?mine.at:now}); talks.sort((a,b)=>(a.at||0)-(b.at||0));
@@ -3445,7 +3458,8 @@ $("logSave").onclick = async ()=>{
     if(pyph && pp.pyphLast!==day){ upd.pyphLast=day; pp.pyphLast=day; } } }
   try{
     if(Object.keys(upd).length) quick(S.db.doc(`staff/${sid}/parents/${id}`).update(upd));
-    await saveDay(sid,id,day,{tn,pyph,pyphNote,sucKhoe,hieuQua,doNhe:doNhe&&dnHas(doNhe)?doNhe:null,khMai,talks,keHoach:plansOf(sid,id,day).map(x=>x.noiDung)});
+    const ackP=await saveDay(sid,id,day,{tn,pyph,pyphNote,sucKhoe,hieuQua,doNhe:doNhe&&dnHas(doNhe)?doNhe:null,khMai,talks,keHoach:plansOf(sid,id,day).map(x=>x.noiDung)});
+    watchSave(ackP,{sid,id,day,tn,baoCao,khMai});
     fillLog(); toast("Đã lưu báo cáo ngày "+fmtShort(day)); renderDetail(); renderAll(); }
   catch(e){ $("logState").textContent="Chưa lưu được, kiểm tra mạng rồi thử lại."; $("logState").classList.add("err"); }
   $("logSave").disabled=false;
@@ -3551,10 +3565,10 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpd
    — ép Firestore kết nối lại khi app quay lại foreground, mỗi phút khi app mở,
    và mỗi khi anh/chị chuyển sang tab Báo cáo. */
 let _lastSyncAt = 0;
-async function forceSync(){
+async function forceSync(force){
   if(!S.db) return;
   const now = Date.now();
-  if(now - _lastSyncAt < 1500) return; /* chống spam */
+  if(force ? now-_lastSyncAt<3000 : now-_lastSyncAt<60000) return; /* chống spam */
   _lastSyncAt = now;
   try{
     await S.db.disableNetwork();
@@ -3566,14 +3580,11 @@ async function forceSync(){
   document.addEventListener("visibilitychange", ()=>{
     if(document.hidden){ hiddenAt=Date.now(); return; }
     const was=hiddenAt; hiddenAt=0;
-    if(was && Date.now()-was > 10_000) forceSync();
+    if(was && Date.now()-was > 10_000) forceSync(true);
   });
-  window.addEventListener("focus", ()=>{ if(hiddenAt && Date.now()-hiddenAt>10_000){ hiddenAt=0; forceSync(); } });
+  window.addEventListener("focus", ()=>{ if(hiddenAt && Date.now()-hiddenAt>10_000){ hiddenAt=0; forceSync(true); } });
   /* Mỗi 60 giây đồng bộ 1 lần khi app đang mở */
-  setInterval(()=>{ if(!document.hidden) forceSync(); }, 60_000);
   /* Khi anh/chị chạm vào màn hình sau khi ẩn → đồng bộ ngay */
-  document.addEventListener("touchstart", ()=>{ if(!document.hidden && Date.now()-_lastSyncAt > 10_000) forceSync(); }, {passive:true});
-  document.addEventListener("click", ()=>{ if(!document.hidden && Date.now()-_lastSyncAt > 10_000) forceSync(); }, {passive:true});
 })();
 window.addEventListener("online",checkUpdate);
 setInterval(checkUpdate, 5*60*1000);
@@ -4086,7 +4097,7 @@ function msgs(){
 function listenChat(){
   Object.keys(S.subs||{}).forEach(sid=>{ if(ch.unsub[sid]) return;
     ch.unsub[sid]=S.db.doc("staff/"+sid).collection("chat").where("date",">=",addDays(today(),-6)).onSnapshot(snap=>{
-      ch.chat[sid]=snap.docs.map(d=>({id:d.id,...d.data()})); if(!sheet.hidden){ renderThread(false); ch.sig=sigOf(); } },e=>{ console.warn("chat",e); }); });
+      const nl=snap.docs.map(d=>({id:d.id,...d.data()})), key=nl.map(x=>x.id).join(","); if(ch.chat[sid]&&(ch._ck=ch._ck||{})[sid]===key) return; (ch._ck=ch._ck||{})[sid]=key; ch.chat[sid]=nl; if(!sheet.hidden){ renderThread(false); ch.sig=sigOf(); } },e=>{ console.warn("chat",e); }); });
 }
 function threadHtml(){
   const all_=msgs(), t=today(), ms=all_.slice(-ch.show); if(!ms.length) return `<div class="ch-hint"><b>Chưa có tin nhắn nào</b><br>Gõ tin nhắn để trao đổi chung. Gõ <b>@</b> chọn ba mẹ rồi gửi để thành báo cáo (tự lưu vào tab Báo cáo).</div>`;
@@ -4100,8 +4111,9 @@ function threadHtml(){
   return h;
 }
 function renderThread(scroll){
-  const el=$("chThread"), near=el.scrollHeight-el.scrollTop-el.clientHeight<100;
-  el.innerHTML=threadHtml(); if(scroll||near) el.scrollTop=el.scrollHeight;
+  const el=$("chThread"), fromBottom=el.scrollHeight-el.scrollTop, near=el.scrollHeight-el.scrollTop-el.clientHeight<100, html=threadHtml();
+  if(!scroll && el._html===html) return;                       // không đổi gì thì khỏi dựng lại
+  el._html=html; el.innerHTML=html; if(scroll||near) el.scrollTop=el.scrollHeight; else el.scrollTop=el.scrollHeight-fromBottom;
 }
 const sigOf=()=>"M"+msgs().map(l=>l.id+(l.updatedAt||0)).join(",")+"|"+(ch.sel?((S.data[ch.sel.sid]||{}).plans||[]).filter(x=>x.parentId===ch.sel.id&&x.date===today()).map(x=>x.id+x.done).join(","):"");
 
@@ -4141,7 +4153,10 @@ function renderSel(){
 }
 function resetPanels(){ ["chTT","chTD","chST","chSD","chPy","chHq","chKm"].forEach(i=>$(i).value=""); if(typeof dnFill==="function") dnFill("cdn",null); ["chTnBox","chPyBox","chSkBox","chKmBox"].forEach(i=>$(i).hidden=true); $("chSkList").innerHTML=""; }
 function onInput(){ growTxt(); const a=atQuery(); if(a) showPop(a.q); else hidePop(); }
-function growTxt(){ const t=$("chTxt"); t.style.height="40px"; t.style.height=Math.min(t.scrollHeight,120)+"px"; }
+function growTxt(){ const t=$("chTxt"), th=$("chThread"), near=th.scrollHeight-th.scrollTop-th.clientHeight<100, len=t.value.length, was=t._len||0; t._len=len; let h=t.clientHeight;
+  if(t.scrollHeight>h+1) h=Math.min(t.scrollHeight,120);                                   // chữ tràn → cao thêm
+  else if(len<was){ t.style.height="40px"; h=Math.min(t.scrollHeight,120); }               // xoá bớt → đo lại 1 lần
+  const px=Math.max(40,h)+"px"; if(t.style.height!==px){ t.style.height=px; if(near) th.scrollTop=th.scrollHeight; } }
 
 /* ----- Đánh giá sức khoẻ trong chat ----- */
 function chSkOptions(){ const p=ch.sel?parentOf(ch.sel.sid,ch.sel.id):null; const names=[...SK_PRESET]; try{ (benhList(p||{})||[]).forEach(b=>{ if(b.ten&&!names.some(x=>x.toLowerCase()===b.ten.toLowerCase())) names.push(b.ten); }); }catch(e){}
@@ -4169,7 +4184,7 @@ function resetComposer(){
   resetPanels();
   err(""); hidePop(); growTxt();
 }
-function openChat(){ ch.show=40; btn.setAttribute("aria-selected","true"); sheet.hidden=false; document.body.style.overflow="hidden"; fit(); ch.sel=null; resetComposer(); renderSel(); listenChat(); renderThread(true); ch.sig=sigOf(); }
+function openChat(){ _fitK=""; ch.show=40; btn.setAttribute("aria-selected","true"); sheet.hidden=false; document.body.style.overflow="hidden"; fit(); ch.sel=null; resetComposer(); renderSel(); listenChat(); renderThread(true); ch.sig=sigOf(); }
 function closeChat(){ btn.setAttribute("aria-selected","false"); sheet.hidden=true; document.body.style.overflow=[...document.querySelectorAll(".sheet")].some(x=>x!==sheet&&!x.hidden)?"hidden":""; hidePop(); }
 
 let lastSend={k:"",t:0};
@@ -4215,7 +4230,12 @@ async function send(){
 /* ----- Sự kiện ----- */
 const vv=window.visualViewport;
 const deskMQ=window.matchMedia("(min-width:1024px) and (hover:hover) and (pointer:fine)");
-function fit(){ if(sheet.hidden) return; if(deskMQ.matches||!vv){ sheet.style.top=""; sheet.style.height=""; sheet.style.bottom=""; return; } sheet.style.top=vv.offsetTop+"px"; sheet.style.height=vv.height+"px"; sheet.style.bottom="auto"; }
+let _fitQ=0, _fitK="";
+function fit(){ if(sheet.hidden||_fitQ) return; _fitQ=requestAnimationFrame(()=>{ _fitQ=0; if(sheet.hidden) return;
+  const th=$("chThread"), near=th.scrollHeight-th.scrollTop-th.clientHeight<100;
+  if(deskMQ.matches||!vv){ if(_fitK!=="d"){ _fitK="d"; sheet.style.top=""; sheet.style.height=""; sheet.style.bottom=""; } return; }
+  const t=Math.round(vv.offsetTop), h=Math.round(vv.height), k=t+"|"+h; if(k===_fitK) return; _fitK=k;
+  sheet.style.top=t+"px"; sheet.style.height=h+"px"; sheet.style.bottom="auto"; if(near) th.scrollTop=th.scrollHeight; }); }
 try{ deskMQ.addEventListener("change",fit); }catch(e){}
 if(vv){ vv.addEventListener("resize",fit); vv.addEventListener("scroll",fit); }
 /* Nút chat nổi: kéo thả tự do (Pointer Events), giữ trong màn hình, nhớ vị trí */
