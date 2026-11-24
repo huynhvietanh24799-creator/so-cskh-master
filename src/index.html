@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#8E0013">
-<meta name="app-v" content="51">
+<meta name="app-v" content="52">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sổ CSKH">
 <base href="/">
@@ -1093,6 +1093,14 @@ button,a,label,select,summary,[role=button],[data-tab],.tab{-webkit-tap-highligh
 .drv-act{display:flex;gap:8px;flex-wrap:wrap}.drv-code{width:100%;min-height:160px;font:12px/1.4 ui-monospace,monospace;box-sizing:border-box}
 .dn-tt2{margin-top:6px;font-size:14px;line-height:1.45}.dn-tt2 i{color:var(--muted)}
 .ch-at[data-o]{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+/* v53: khung ảnh ba mẹ ổn định trên Safari iPhone */
+.ph-pick{align-items:start;contain:layout;isolation:isolate}
+.ph-card{align-self:start;min-width:0;height:auto;overflow:hidden}
+.ph-img{position:relative;display:block;width:100%;height:auto;aspect-ratio:1/1;contain:size layout paint;overflow:hidden}
+.ph-img img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;display:block}
+.ph-img.ph-none{display:flex;align-items:center;justify-content:center}
+.ph-card .ph-l,.ph-card .ph-acts{flex:none;width:100%}
+
 </style>
 
 </head>
