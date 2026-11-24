@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#8E0013">
-<meta name="app-v" content="52">
+<meta name="app-v" content="53">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sổ CSKH">
 <base href="/">
@@ -1101,10 +1101,28 @@ button,a,label,select,summary,[role=button],[data-tab],.tab{-webkit-tap-highligh
 .ph-img.ph-none{display:flex;align-items:center;justify-content:center}
 .ph-card .ph-l,.ph-card .ph-acts{flex:none;width:100%}
 
+/* v2: màn hình lớn (máy tính, máy tính bảng ngang) dùng rộng hơn */
+@media (min-width:1100px){ main,.sheet-body,.top-row,.scope{max-width:1180px} .tabs{width:min(1180px,calc(100% - 40px))}
+  #bmList .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))} #bmList .list>.row{border-right:1px solid var(--line)} #bmList .list>.row:nth-child(2n){border-right:0} }
+@media (min-width:1600px){ #bmList .list{grid-template-columns:repeat(3,minmax(0,1fr))} #bmList .list>.row:nth-child(2n){border-right:1px solid var(--line)} #bmList .list>.row:nth-child(3n){border-right:0} }
+
 </style>
 
 </head>
 <body>
+<style id="help-ui">
+#roleChip{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#roleChip::after{content:" ▾"}
+#helpModal{z-index:2147483600!important;background:rgba(10,0,0,.7)!important}
+.help-card{max-width:560px;max-height:88vh;overflow:hidden;background:#fffdfd!important;color:#2a1215!important}
+.help-card .msg-head{font-size:20px!important;color:#9b001a!important}
+.help-card .msg-foot{justify-content:center}.help-card .msg-foot .btn{width:100%}
+.help-body{overflow:auto;font-size:17px;line-height:1.6;color:#2a1215}
+.help-body dt{font-weight:800;font-size:18px;margin-top:12px;color:#9b001a}.help-body dd{margin:2px 0 0}
+.help-body ul{padding-left:22px;display:flex;flex-direction:column;gap:6px;margin:6px 0 0}
+.help-lead{background:#fdeeee;padding:12px 14px;border-radius:14px;margin:0 0 4px}.help-tip{margin:16px 0 0;font-size:18px}
+</style>
+
 <header class="top">
   <div class="top-row">
     <div class="brand-wrap"><img class="brand-logo" src="icon-192.png" alt="GHL"><div class="brand"><span class="brand-t">Sổ CSKH<span class="role" id="roleChip" hidden></span></span><small id="whoami">Đang kết nối…</small></div></div>
@@ -1601,7 +1619,11 @@ const visibleSids = () => {
   return [S.scope];
 };
 const myTo = () => (((S.staffInfo||{})[S.me]||{}).toPhanCong)||[];
-const all = kind => { const rows=visibleSids().flatMap(sid => ((S.data[sid]||{})[kind]||[]).map(x=>({...x,_sid:sid})));
+let _allC=null; const allClear=()=>{ _allC=null; };
+const all = kind => { if(!_allC){ _allC={}; setTimeout(allClear,0); } const ck=kind+"|"+S.scope; let rows=_allC[ck]; if(rows) return rows.slice(); rows=visibleSids().flatMap(sid => ((S.data[sid]||{})[kind]||[]).map(x=>({...x,_sid:sid})));
+  if(S.scope==="to"){ const T=new Set(myTo()); rows=rows.filter(x=>{ const p=(kind==="parents"||kind==="trash")?x:parentOf(x._sid,x.parentId); return p && T.has(p.to||""); }); }
+  _allC[ck]=rows; return rows.slice();
+  if(S.scope!=="to") return rows;
   if(S.scope!=="to") return rows;
   const T=new Set(myTo()); return rows.filter(x=>{ const p=(kind==="parents"||kind==="trash")?x:parentOf(x._sid,x.parentId); return p && T.has(p.to||""); }); };
 const daysBetween=(a,b)=>{ const [y1,m1,d1]=a.split("-").map(Number),[y2,m2,d2]=b.split("-").map(Number); return Math.round((new Date(y2,m2-1,d2)-new Date(y1,m1-1,d1))/864e5); };
@@ -1826,6 +1848,7 @@ document.querySelectorAll(".tab").forEach(b=> b.onclick=()=>showTab(b.dataset.ta
 let renderQ=0;
 function renderAll(){ window.__sdbRev=(window.__sdbRev||0)+1; if(renderQ) return; renderQ=requestAnimationFrame(()=>{ renderQ=0; renderNow(); }); }
 function renderNow(){
+  allClear();
   if(!S.db || $("tabs").hidden) return;
   const t=S.tab;
   if(t==="list"){ renderParents("chinh_thuc","bmList","bmCount","bmSearch"); renderParents("tiem_nang","potList","potCount","potSearch"); renderToday(); renderPh(); }
@@ -2452,7 +2475,7 @@ document.addEventListener("click", e=>{ const b=e.target.closest("[data-tof]"); 
   S.toF[b.dataset.tof]=b.dataset.v; try{ localStorage.setItem("cskh_toF",JSON.stringify(S.toF)); }catch(err){}
   renderAll(); });
 $("potSearch").oninput = ()=>renderParents("tiem_nang","potList","potCount","potSearch");
-$("bmSearch").oninput = ()=>{ renderParents("chinh_thuc","bmList","bmCount","bmSearch"); renderSearchRes(); };
+let _bmT=0; $("bmSearch").oninput = ()=>{ renderSearchRes(); clearTimeout(_bmT); _bmT=setTimeout(()=>{ allClear(); renderParents("chinh_thuc","bmList","bmCount","bmSearch"); }, 350); };
 $("bmSearch").onfocus = ()=>renderSearchRes();
 document.addEventListener("click", e=>{ const b=e.target.closest("[data-open]"); if(b){ const [sid,id]=b.dataset.open.split("|"); openDetail(sid,id,b.dataset.day); } });
 
@@ -3561,7 +3584,7 @@ const busyTyping=()=> !!S.editing || logDirty || !!($("fTen")&&$("fTen").value.t
 async function checkUpdate(){
   if(!APP_V || !navigator.onLine) return;
   try{
-    const t=await fetch(location.pathname+"?_v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
+    const t=await fetch(location.pathname+"?_v="+Date.now(),{cache:"no-store"}).then(r=>r.text());
     const m=t.match(/name="?app-v"?\s+content="?([^"\s>]+)/); if(!m || m[1]===APP_V) return;
     if(!busyTyping()){ location.reload(); return; }
     updSeen=true; $("updBar").hidden=false;
@@ -4307,5 +4330,41 @@ setInterval(()=>{ if(sheet.hidden||document.hidden) return; const rv=window.__sd
 
 });
 </script>
+
+<div id="helpModal" class="msg-modal" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="msg-card help-card">
+    <div class="msg-head" id="helpTitle">❓ Cách dùng Sổ CSKH (đọc 1 phút là biết)</div>
+    <div class="help-body">
+      <p class="help-lead">Hàng nút ở <b>dưới cùng màn hình</b> là các mục chính. Bấm vào mục nào thì trang đó hiện ra.</p>
+      <dl>
+        <dt>⏰ Ca tập</dt><dd>Xem hôm nay ba mẹ nào đến tập ca nào, và bấm vào ô vuông để <b>điểm danh</b> ba mẹ đã đến.</dd>
+        <dt>👥 Danh sách</dt><dd>Danh sách tất cả ba mẹ. Gõ tên vào ô tìm kiếm trên cùng. <b>Bấm vào tên một ba mẹ</b> để xem thông tin và <b>viết báo cáo chăm sóc</b> cho ba mẹ đó.</dd>
+        <dt>📄 Báo cáo</dt><dd>Xem các báo cáo đã viết theo từng ngày, và bấm “Xuất file” nếu cần gửi đi.</dd>
+        <dt>➕ Nhập BM</dt><dd>Khi có ba mẹ mới: điền thông tin rồi bấm <b>“Lưu ba mẹ”</b>.</dd>
+        <dt>📅 Kế hoạch</dt><dd>Những việc cần làm với ba mẹ trong ngày. Làm xong việc nào thì bấm vào ô vuông để tích.</dd>
+        <dt>💬 Nút tròn đỏ nổi trên màn hình</dt><dd>Nút nổi trên màn hình. Bấm vào để gõ nhanh một báo cáo hoặc một vấn đề (gõ <b>@</b> để chọn ba mẹ). Có thể kéo nút đi chỗ khác.</dd>
+        <dt>📖 Nhật ký</dt><dd>Ghi lại tình hình chung của cả ngày, rồi bấm <b>“Lưu sổ nhật ký”</b>.</dd>
+      </dl>
+      <p class="help-tip"><b>Mẹo nhỏ</b></p>
+      <ul>
+        <li>Gõ xong nhớ bấm nút <b>“💾 Lưu”</b>. Dòng chữ nhỏ ở đầu trang sẽ báo <b>“Đã lưu ✓”</b> là yên tâm.</li>
+        <li>Lỡ tay xóa nhầm ba mẹ? Vào <b>Danh sách → Dustbin</b> để lấy lại.</li>
+        <li>Bấm <b>“‹ Quay lại”</b> ở góc trên bên trái để trở về trang trước.</li>
+        <li>Ô nào có chữ “chọn trong danh sách” thì chỉ cần bấm vào và chọn, không cần gõ.</li>
+      </ul>
+    </div>
+    <div class="msg-foot"><span></span><button type="button" class="btn" id="helpOk">✅ Tôi đã hiểu</button></div>
+  </div>
+</div>
+<div id="roleMenu" hidden style="position:fixed;z-index:2147483500;background:#fff;color:#2a1215;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:6px"><button type="button" id="roleHelp" style="display:block;border:0;background:transparent;font:700 17px system-ui,sans-serif;padding:12px 18px;cursor:pointer;color:#9b001a;white-space:nowrap">❓ Hướng dẫn</button></div>
+<script>(function(){var m=document.getElementById("helpModal"),o=document.getElementById("helpOk"),menu=document.getElementById("roleMenu"),chip=document.getElementById("roleChip");
+if(!m||!chip)return;function cl(){m.hidden=true;document.body.style.overflow=""}
+function hm(){menu.hidden=true;chip.setAttribute("aria-expanded","false")}
+chip.setAttribute("role","button");chip.setAttribute("tabindex","0");chip.setAttribute("aria-haspopup","true");chip.setAttribute("aria-expanded","false");
+function tog(e){e.stopPropagation();var r=chip.getBoundingClientRect();menu.style.top=(r.bottom+6)+"px";menu.style.left=Math.max(8,Math.min(r.left,window.innerWidth-menu.offsetWidth-8))+"px";menu.hidden=!menu.hidden;chip.setAttribute("aria-expanded",String(!menu.hidden))}
+chip.addEventListener("click",tog);chip.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();tog(e)}});
+document.getElementById("roleHelp").onclick=function(){hm();m.hidden=false;document.body.style.overflow="hidden";o.focus()};
+document.addEventListener("click",hm);o.onclick=cl;m.addEventListener("click",function(e){if(e.target===m)cl()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){cl();hm()}});})();</script>
 </body>
 </html>
