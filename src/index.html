@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#8E0013">
-<meta name="app-v" content="54">
+<meta name="app-v" content="55">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sổ CSKH">
 <base href="/">
@@ -1109,7 +1109,7 @@ button,a,label,select,summary,[role=button],[data-tab],.tab{-webkit-tap-highligh
 /* v54: Sổ ghi chú nhanh */
 #snOpen[hidden],#snRoot[hidden],#snRoot [hidden]{display:none!important}
 html.sn-lock .ch-fab{display:none!important}
-#snRoot{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;z-index:2147483100;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);overflow:hidden;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+#snRoot{position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483100;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);overflow:hidden;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 #snRoot button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .sn-head{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px;border-bottom:1px solid var(--line)}
 .sn-ib{flex:none;width:40px;height:40px;border:0;border-radius:12px;background:transparent;color:var(--accent);font-size:24px;line-height:1}
@@ -4411,8 +4411,10 @@ let _fitQ=0, _fitK="";
 function fit(){ if(sheet.hidden||_fitQ) return; _fitQ=requestAnimationFrame(()=>{ _fitQ=0; if(sheet.hidden) return;
   const th=$("chThread"), near=th.scrollHeight-th.scrollTop-th.clientHeight<100;
   if(deskMQ.matches||!vv){ if(_fitK!=="d"){ _fitK="d"; sheet.style.top=""; sheet.style.height=""; sheet.style.bottom=""; } return; }
-  const t=Math.round(vv.offsetTop), h=Math.round(vv.height), k=t+"|"+h; if(k===_fitK) return; _fitK=k;
-  sheet.style.top=t+"px"; sheet.style.height=h+"px"; sheet.style.bottom="auto"; if(near) th.scrollTop=th.scrollHeight; }); }
+  const b=window.__kbBox(vv), k=b?b.t+"|"+b.h:"full"; if(k===_fitK) return; _fitK=k;
+  sheet.style.top=b?b.t+"px":"0px"; sheet.style.height=b?b.h+"px":"auto"; sheet.style.bottom=b?"auto":"0px"; if(near) th.scrollTop=th.scrollHeight; }); }
+["focusin","focusout"].forEach(e=>document.addEventListener(e,()=>setTimeout(fit,80)));
+new MutationObserver(()=>window.__lockPage("chat",!sheet.hidden)).observe(sheet,{attributes:true,attributeFilter:["hidden"]});
 try{ deskMQ.addEventListener("change",fit); }catch(e){}
 if(vv){ vv.addEventListener("resize",fit); vv.addEventListener("scroll",fit); }
 /* Nút chat nổi: kéo thả tự do (Pointer Events), giữ trong màn hình, nhớ vị trí */
@@ -4473,6 +4475,20 @@ new MutationObserver(goAuto).observe(tabsNav,{attributes:true,attributeFilter:["
 /* dữ liệu mới từ máy khác tự hiện vào khung chat đang mở */
 setInterval(()=>{ if(sheet.hidden||document.hidden) return; const rv=window.__sdbRev; if(rv!==undefined){ if(rv===ch._rv) return; ch._rv=rv; } const s=sigOf(); if(s===ch.sig) return; ch.sig=s; renderThread(false); renderSel(); },2500);
 })({openDetail,S,$,esc,pad,today,addDays,all,parentOf,plansOf,staffName,fmtDay,logTime,logTs,quick,toast,renderAll});
+
+/* ===== khung phủ màn hình (chat, sổ ghi chú) trên điện thoại ===== */
+/* bàn phím đang mở thì trả {t,h} của vùng còn nhìn thấy; không thì null = phủ kín màn hình.
+ * Không dùng số đo khi bàn phím đóng: iPhone trả số lệch / âm lúc trang bị kéo nảy. */
+window.__kbBox=vv=>{ const a=document.activeElement, typing=!!a&&(a.isContentEditable||a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!/^(checkbox|radio|button|submit|date|range|file)$/.test(a.type)));
+  if(!vv||!typing||window.innerHeight-vv.height<120) return null;
+  return {t:Math.max(0,Math.round(vv.offsetTop)), h:Math.round(vv.height)}; };
+(function(){ const held=new Set(); let y=0;
+  window.__lockPage=(key,on)=>{ const was=held.size; if(on&&window.matchMedia("(hover:none), (max-width:1024px)").matches) held.add(key); else if(!on) held.delete(key);
+    const b=document.body.style;
+    if(!was&&held.size){ y=window.scrollY; b.position="fixed"; b.top=-y+"px"; b.left="0"; b.right="0"; b.width="100%"; }
+    else if(was&&!held.size){ b.position=b.top=b.left=b.right=b.width=""; window.scrollTo(0,y); } };
+  document.addEventListener("focusout",()=>setTimeout(()=>{ if(held.size) window.scrollTo(0,0); },120));
+})();
 
 /* ===================== v54: Sổ ghi chú — CHẾ ĐỘ BÚT (viết tay đổi thành chữ in) =====================
  * Bút viết trên lớp trong suốt phủ các dòng kẻ; ngón tay chỉ cuộn. Ngừng 1,5 giây (hoặc bấm ✓) thì mỗi hàng đã viết
@@ -5132,7 +5148,7 @@ const pen=snPen({root, paper:$("snPaper"), scroller, before:sug, say, today, lin
   tapAt:(x,y)=>{ const kind=hitAt(x,y); if(!kind) return false; const el=hitEl(x,y);
     if(kind==="temp") el.querySelector("input,textarea").focus({preventScroll:true});
     else if(kind==="tick") tickPlan(el);
-    else setTimeout(()=>{ const t=el.parentElement; kind==="name"||kind==="old"?openSheet(t.dataset.sid,t.dataset.pid,t.dataset.name):openAsk(el); },30);   // sau khi click đi qua, kẻo đóng bảng ngay
+    else setTimeout(()=>{ const t=el.parentElement; kind==="name"?openProfile(t.dataset.sid,t.dataset.pid,t.dataset.name):kind==="old"?openSheet(t.dataset.sid,t.dataset.pid,t.dataset.name):openAsk(el); },30);   // sau khi click đi qua, kẻo đóng bảng ngay
     return true; },
   onMode:m=>{ closeSug(); closeAsk(); if(m!=="type") ed.blur(); setEditable(); markEmpty(); }});
 /* dưới đầu bút / ngón tay là gì: ô số, thẻ tên, chỗ cần hỏi lại */
@@ -5205,7 +5221,7 @@ document.addEventListener("selectionchange",()=>{ if(root.hidden||!sheetEl.hidde
 ed.addEventListener("mousedown",e=>{ if(e.target.closest(".sn-name,.sn-khk,.sn-tg,.sn-kh.old")) e.preventDefault(); });
 ed.addEventListener("click",e=>{ const u=e.target.closest(".sn-unsure"); if(u&&curDate===today()){ openAsk(u); return; }
   const k=e.target.closest(".sn-khk,.sn-tg"); if(k){ e.preventDefault(); tickPlan(k); return; }
-  const n=e.target.closest(".sn-name,.sn-kh.old"), t=n&&n.parentElement; if(t){ e.preventDefault(); openSheet(t.dataset.sid,t.dataset.pid,t.dataset.name); } });
+  const n=e.target.closest(".sn-name,.sn-kh.old"), t=n&&n.parentElement; if(t){ e.preventDefault(); (n.classList.contains("sn-name")?openProfile:openSheet)(t.dataset.sid,t.dataset.pid,t.dataset.name); } });
 /* chạm vào khoảng trống bên dưới: đặt con trỏ ở cuối */
 scroller.addEventListener("click",e=>{ if(!pen.on()&&(e.target===scroller||e.target.classList.contains("sn-page")||e.target===$("snPaper")))if(ed.contentEditable==="true"){ ed.focus({preventScroll:true}); caretEnd(); } });
 $("snBar").addEventListener("mousedown",e=>e.preventDefault());
@@ -5369,6 +5385,15 @@ async function saveSheet(auto){
 $("snTnSave").onclick=()=>saveSheet(false);
 function setEditing(x){ editing=x?x.id:null; $("snPlanTxt").value=x?x.noiDung:""; $("snPlanCancel").hidden=!x; $("snPlanSave").textContent=x?"Lưu thay đổi":"Thêm vào kế hoạch"; }
 const drafts={};
+/* bấm tên: mở thẳng hồ sơ ba mẹ trong app; bấm quay lại ở hồ sơ thì về đúng chỗ đang ghi */
+let backTo=null;
+function openProfile(sid,pid,name){ const f=findParent(sid,pid); if(!f) return openSheet(sid,pid,name);   // hồ sơ đã xoá: báo trong bảng
+  closeSug(); closeAsk(); ed.blur(); flush();
+  backTo={top:scroller.scrollTop}; root.hidden=true; document.documentElement.classList.remove("sn-lock");
+  openDetail(f.sid,pid,curDate); }
+new MutationObserver(()=>{ if(!backTo||!$("detail").hidden) return; const b=backTo; backTo=null;
+  root.hidden=false; document.body.style.overflow="hidden"; document.documentElement.classList.add("sn-lock"); fit(); scroller.scrollTop=b.top; fillTemps();
+}).observe($("detail"),{attributes:true,attributeFilter:["hidden"]});
 function openSheet(sid,pid,name){ clearTimeout(hideT);
   wasTyping=document.activeElement===ed; keepScroll=scroller.scrollTop;
   if(wasTyping){ const s=getSelection(); if(s.rangeCount&&inEd(s.anchorNode)) lastRange=s.getRangeAt(0).cloneRange(); }
@@ -5420,9 +5445,12 @@ setInterval(()=>{ if(root.hidden||document.hidden) return; const now=dataRev(); 
 /* ---------- bàn phím ảo: khung ghi chú luôn vừa đúng phần màn hình còn nhìn thấy ---------- */
 const vv=window.visualViewport;
 function fit(){ if(root.hidden) return;
-  if(vv){ root.style.top=vv.offsetTop+"px"; root.style.height=vv.height+"px"; root.classList.toggle("kb", window.innerHeight-vv.height>120); }
+  const b=window.__kbBox(vv);
+  root.style.top=b?b.t+"px":"0px"; root.style.height=b?b.h+"px":"auto"; root.style.bottom=b?"auto":"0px"; root.classList.toggle("kb",!!b);
   keepCaretVisible(); }
 if(vv){ vv.addEventListener("resize",fit); vv.addEventListener("scroll",fit); }
+["focusin","focusout"].forEach(e=>root.addEventListener(e,()=>setTimeout(fit,80)));
+new MutationObserver(()=>window.__lockPage("note",!root.hidden)).observe(root,{attributes:true,attributeFilter:["hidden"]});
 
 /* ---------- mở / đóng ---------- */
 let prevOverflow="";
