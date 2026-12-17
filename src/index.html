@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#8E0013">
-<meta name="app-v" content="59">
+<meta name="app-v" content="60">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sổ CSKH">
 <base href="/">
@@ -3757,7 +3757,7 @@ async function moveParent(sid,id,to,afterCopy){
     el.style.opacity=1; el.textContent=dy>90?"↻ Thả tay để tải lại":"↓ Kéo xuống để tải lại"; el.style.transform=`translate(-50%,${Math.min(dy/2,50)-20}px)`; },{passive:true});
   addEventListener("touchend",()=>{ if(y0!=null&&dy>90){ el.textContent="Đang tải lại…"; location.reload(); } else { el.style.transform="translate(-50%,-60px)"; el.style.opacity=0; } y0=null; dy=0; });
   ["gesturestart","gesturechange"].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
-  let lastT=0; document.addEventListener("touchend",e=>{ const n=Date.now(); if(n-lastT<300 && !e.target.closest("input,textarea,select,#snRoot")) e.preventDefault(); lastT=n; },{passive:false});
+  let lastT=0; document.addEventListener("touchend",e=>{ const n=Date.now(); if(n-lastT<300 && !e.target.closest("input,textarea,select,#snRoot,.ch-b")) e.preventDefault(); lastT=n; },{passive:false});
 })();
 /* ---------- Tự cập nhật bản mới ---------- */
 const APP_V=(document.querySelector('meta[name="app-v"]')||{}).content||"";
@@ -4535,10 +4535,11 @@ $("chPop").onclick=e=>{ const b=e.target.closest("[data-pick]"); if(b) pick(+b.d
 $("chAtBtn").onclick=()=>{ const t=$("chTxt"); const pos=t.selectionStart??t.value.length; const pre=t.value.slice(0,pos), sp=pre&&!/\s$/.test(pre)?" ":""; t.value=pre+sp+"@"+t.value.slice(pos); t.selectionStart=t.selectionEnd=pos+sp.length+1; t.focus(); onInput(); };
 $("chSkAdd").onclick=()=>{ chSkAddRow(); const l=$("chSkList").lastElementChild; l&&l.querySelector("select").focus(); };
 $("chSend").onclick=send;
+$("chThread").addEventListener("mousedown",e=>{ const b=e.target.closest(".ch-b"); if(b&&b.querySelector("[data-lp]")) e.preventDefault(); });
 $("chThread").onclick=e=>{ const th=e.target.closest("[data-thu]"); if(th){ const [sid,lid]=th.dataset.thu.split("|"); ch.thu=""; recallLog(sid,lid); return; }
   const bb=e.target.closest(".ch-b"), mk=bb&&bb.querySelector("[data-lp]");
   if(mk && !e.target.closest(".ch-at")){ const k=mk.dataset.lp, now=Date.now();
-    if(ch.tapK===k && now-ch.tapT<500){ ch.tapK=""; ch.thu=k; try{ navigator.vibrate&&navigator.vibrate(40); }catch(_){} renderThread(false); return; }
+    if(ch.tapK===k && now-ch.tapT<600){ ch.tapK=""; ch.thu=k; try{ navigator.vibrate&&navigator.vibrate(40); }catch(_){} renderThread(false); return; }
     ch.tapK=k; ch.tapT=now; if(ch.thu&&ch.thu!==k){ ch.thu=""; renderThread(false); } return; }
   if(ch.thu){ ch.thu=""; renderThread(false); return; }
   const at=e.target.closest(".ch-at[data-o]"); if(at){ const [sid,pid]=at.dataset.o.split("|"); if(parentOf(sid,pid)){ closeChat(); openDetail(sid,pid); } return; }
